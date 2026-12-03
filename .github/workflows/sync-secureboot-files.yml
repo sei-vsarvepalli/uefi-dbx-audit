@@ -1,0 +1,45 @@
+name: Sync Secure Boot Files
+
+on:
+  schedule:
+    # Runs every day at midnight UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    # Allows you to manually trigger the sync from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  sync-files:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Fetch Latest DBX Info JSON
+        run: |
+          curl -sSL "https://raw.githubusercontent.com/microsoft/secureboot_objects/main/PreSignedObjects/DBX/dbx_info_msft_latest.json" \
+          -o ./dbx_info_msft_latest.json
+
+      - name: Fetch Latest SBAT Level Variable Text
+        run: |
+          curl -sSL "https://raw.githubusercontent.com/rhboot/shim/refs/heads/main/SbatLevel_Variable.txt" \
+          -o ./SbatLevel_Variable.txt
+
+      - name: Check for Changes and Commit
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@://github.com"
+          
+          git add ./
+          
+          # Only commit if there are actual diffs to prevent empty commit errors
+          if git diff --cached --quiet; then
+            echo "No updates found in the remote files."
+          else
+            echo "Updates detected! Committing changes..."
+            git commit -m "chore(sync): update secure boot DBX and SBAT levels [$(date -u +'%Y-%m-%d %H:%M:%S' -d 'today')] UTC"
+            git push
+          fi

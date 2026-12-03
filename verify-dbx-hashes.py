@@ -12,6 +12,9 @@ import platform
 import struct
 import csv
 import io
+from urllib.parse import urlsplit
+import posixpath
+from pathlib import Path
 
 DBX_JSON = "dbx_info_msft_latest.json"
 DBX_URL = f"https://raw.githubusercontent.com/microsoft/secureboot_objects/main/PreSignedObjects/DBX/{DBX_JSON}"
@@ -55,11 +58,23 @@ def download_dbx_json(url):
     r.raise_for_status()
     return r.json()
 
+def get_filename_from_url(url):
+    path = urlsplit(url).path
+    filename = posixpath.basename(path)
+    return filename
+
+
+
 def load_sbat(url):
     print(f"[*] Downloading SBAT CSV from {url} ...")
-    r = requests.get(url, timeout=30)
-    r.raise_for_status()
-    csv_data = r.text
+    filename = get_filename_from_url(url)
+    file_path = Path(filename)
+    if file_path.is_file():
+        csv_data = file_path.read_text()
+    else:
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        csv_data = r.text
     result = {}
     reader = csv.reader(io.StringIO(csv_data))
     for row in reader:
